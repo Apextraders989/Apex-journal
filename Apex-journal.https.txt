@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trading Rules Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Body and Background */
+body {
+  font-family: 'Poppins', sans-serif;
+  margin: 0;
+  padding: 0;
+  background: linear-gradient(135deg, #1f1c2c, #928dab);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: #fff;
+  overflow-x: hidden;
+}
+
+/* Glass Card Effect */
+.glass {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
+  padding: 20px;
+  margin: 20px 0;
+  backdrop-filter: blur(15px);
+  -webkit-backdrop-filter: blur(15px);
+  border: 1px solid rgba(255,255,255,0.2);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.25);
+  width: 90%;
+  max-width: 500px;
+  transition: all 0.3s ease;
+}
+
+/* Headings */
+h1, h2 { text-align: center; margin-bottom: 20px; }
+
+/* Inputs */
+input[type="text"], input[type="date"], textarea {
+  width: 100%;
+  padding: 10px;
+  margin: 5px 0 15px 0;
+  border-radius: 10px;
+  border: none;
+  background: rgba(255,255,255,0.2);
+  color: #fff;
+  font-size: 16px;
+  transition: all 0.2s ease;
+}
+input[type="text"]:focus, input[type="date"]:focus, textarea:focus {
+  background: rgba(255,255,255,0.3);
+  outline: none;
+}
+
+input[type="checkbox"] {
+  transform: scale(1.2);
+  margin-right: 10px;
+}
+
+textarea { resize: none; }
+
+/* Buttons */
+button {
+  padding: 12px 25px;
+  border: none;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.25);
+  color: #fff;
+  font-weight: bold;
+  cursor: pointer;
+  transition: 0.3s;
+  margin-top: 10px;
+}
+button:hover {
+  background: rgba(255, 255, 255, 0.4);
+  transform: translateY(-2px);
+}
+
+/* Trade List */
+.trade {
+  padding: 15px;
+  margin-bottom: 15px;
+  border-radius: 15px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255,255,255,0.2);
+  opacity: 0;
+  transform: translateY(20px);
+  animation: fadeInUp 0.5s forwards;
+}
+
+@keyframes fadeInUp {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.confirmed { background: rgba(0, 255, 150, 0.15); color: #00ff96; }
+.non-confirmed { background: rgba(255, 0, 0, 0.15); color: #ff4d4d; }
+
+.tick, .cross { font-weight: bold; }
+
+.delete-btn {
+  background: rgba(255, 0, 0, 0.25);
+  margin-top: 10px;
+}
+.delete-btn:hover { background: rgba(255,0,0,0.4); }
+
+label { display: flex; align-items: center; margin: 10px 0; font-weight: 500; }
+
+/* Dashboard */
+.dashboard {
+  display: flex;
+  justify-content: space-around;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.dashboard .card {
+  background: rgba(255,255,255,0.1);
+  border-radius: 15px;
+  padding: 15px;
+  margin: 10px;
+  min-width: 120px;
+  text-align: center;
+  transition: all 0.3s ease;
+}
+.dashboard .card:hover {
+  background: rgba(255,255,255,0.2);
+  transform: scale(1.05);
+}
+
+/* Responsive */
+@media(max-width: 500px){
+  .dashboard { flex-direction: column; align-items: center; }
+}
+</style>
+</head>
+<body>
+
+<h1>Trading Rules Tracker</h1>
+
+<!-- Dashboard -->
+<div class="dashboard glass">
+  <div class="card" id="totalTrades">Total Trades: 0</div>
+  <div class="card" id="confirmedTrades">Confirmed: 0</div>
+  <div class="card" id="nonConfirmedTrades">Non-Confirmed: 0</div>
+</div>
+
+<!-- Add Trade Form -->
+<div class="glass trade-form">
+  <h2>Add New Trade</h2>
+  <label>Trade Name / Asset</label>
+  <input type="text" id="tradeName" placeholder="e.g., BTC/USD">
+
+  <label>Date</label>
+  <input type="date" id="tradeDate">
+
+  <div id="rulesContainer">
+    <label><input type="checkbox" class="ruleCheckbox" value="Order Block"> Order Block</label>
+    <label><input type="checkbox" class="ruleCheckbox" value="MSS"> MSS</label>
+    <label><input type="checkbox" class="ruleCheckbox" value="Risk/Reward"> Risk/Reward</label>
+  </div>
+  <button onclick="addNewRule()">+ Add Rule</button>
+
+  <label>Notes</label>
+  <textarea id="tradeNotes" placeholder="Any notes..."></textarea>
+
+  <button onclick="addTrade()">Add Trade</button>
+  <button onclick="exportCSV()">Export CSV</button>
+</div>
+
+<!-- Trade List -->
+<div class="glass trade-list">
+  <h2>Trade History</h2>
+  <div id="tradesContainer"></div>
+</div>
+
+<script>
+let trades = JSON.parse(localStorage.getItem('trades')) || [];
+
+// Add dynamic rule
+function addNewRule(){
+  const ruleName = prompt("Enter new rule name:");
+  if(ruleName){
+    const container = document.getElementById('rulesContainer');
+    const label = document.createElement('label');
+    label.innerHTML = `<input type="checkbox" class="ruleCheckbox" value="${ruleName}"> ${ruleName}`;
+    container.appendChild(label);
+  }
+}
+
+// Save trades
+function saveTrades(){
+  localStorage.setItem('trades', JSON.stringify(trades));
+  updateDashboard();
+  displayTrades();
+}
+
+// Add trade
+function addTrade(){
+  const name = document.getElementById('tradeName').value;
+  const date = document.getElementById('tradeDate').value;
+  const notes = document.getElementById('tradeNotes').value;
+  if(!name || !date){ alert("Trade name and date are required!"); return; }
+
+  const ruleElems = document.querySelectorAll('.ruleCheckbox');
+  let rules = {};
+  let confirmed = true;
+  ruleElems.forEach(r=>{
+    rules[r.value] = r.checked;
+    if(!r.checked) confirmed=false;
+  });
+
+  trades.push({name,date,rules,confirmed,notes});
+  saveTrades();
+
+  // Reset form
+  document.getElementById('tradeName').value='';
+  document.getElementById('tradeDate').value='';
+  document.getElementById('tradeNotes').value='';
+  ruleElems.forEach(r=>r.checked=false);
+}
+
+// Display trades
+function displayTrades(){
+  const container = document.getElementById('tradesContainer');
+  container.innerHTML='';
+  trades.forEach((trade,index)=>{
+    const div = document.createElement('div');
+    div.className='trade ' + (trade.confirmed ? 'confirmed':'non-confirmed');
+
+    let rulesHTML='';
+    for(const r in trade.rules){
+      rulesHTML+=`${r}: ${trade.rules[r] ? '✔️' : '<span style="color:red">❌</span>'}, `;
+    }
+    rulesHTML=rulesHTML.slice(0,-2);
+
+    div.innerHTML=`
+      <strong>${trade.name}</strong> (${trade.date}) - <span class="${trade.confirmed?'tick':'cross'}">${trade.confirmed?'Confirmed':'Non-Confirmed'}</span>
+      <div>${rulesHTML}</div>
+      <div>Notes: ${trade.notes}</div>
+      <button class="delete-btn" onclick="deleteTrade(${index})">Delete</button>
+    `;
+    container.appendChild(div);
+  });
+}
+
+// Delete trade
+function deleteTrade(index){
+  trades.splice(index,1);
+  saveTrades();
+}
+
+// Dashboard
+function updateDashboard(){
+  const total=trades.length;
+  const confirmed=trades.filter(t=>t.confirmed).length;
+  const nonConfirmed=total-confirmed;
+  document.getElementById('totalTrades').textContent=`Total Trades: ${total}`;
+  document.getElementById('confirmedTrades').textContent=`Confirmed: ${confirmed}`;
+  document.getElementById('nonConfirmedTrades').textContent=`Non-Confirmed: ${nonConfirmed}`;
+}
+
+// Export CSV
+function exportCSV(){
+  if(trades.length===0){ alert("No trades to export!"); return;}
+  let csv="Trade Name,Date,Confirmed,Notes,Rules\n";
+  trades.forEach(t=>{
+    let rulesStr=Object.keys(t.rules).map(r=>`${r}:${t.rules[r]?1:0}`).join('|');
+    csv+=`"${t.name}","${t.date}","${t.confirmed}","${t.notes}","${rulesStr}"\n`;
+  });
+  const blob=new Blob([csv], {type:'text/csv'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='trades.csv';
+  a.click();
+}
+
+displayTrades();
+updateDashboard();
+</script>
+
+</body>
+</html>
